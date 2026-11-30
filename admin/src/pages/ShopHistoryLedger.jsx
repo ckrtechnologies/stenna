@@ -28,6 +28,7 @@ import {
 import api from '../utils/api';
 import Loader from '../components/Loader';
 import CustomSelect from '../components/CustomSelect';
+import Pagination from '../components/Pagination';
 import '../styles/salesTracking.css';
 
 // Helper for local calendar date comparisons (YYYY-MM-DD)
@@ -78,6 +79,14 @@ export default function ShopHistoryLedger() {
   // Sorting
   const [sortField, setSortField] = useState('visited_at');
   const [sortOrder, setSortOrder] = useState('desc');
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [zoneFilter, marketFilter, repFilter, bookFilter, statusFilter, activityFilter, datePreset, customStartDate, customEndDate, searchTerm, selectedVendorId]);
 
   // Count active non-default filters
   const activeFilterCount = useMemo(() => {
@@ -337,9 +346,11 @@ export default function ShopHistoryLedger() {
       return;
     }
 
-    const headers = ['Visit Date & Time,Shop Name,Phone,Zone,Sales Rep,Rep Phone,Books Pitched,Books Bought,Comments'];
+    const headers = ['Visit Date,Visit Time,Shop Name,Phone,Zone,Sales Rep,Rep Phone,Books Pitched,Books Bought,Comments'];
     const rows = processedVisits.map((v) => {
-      const date = new Date(v.visited_at).toLocaleString('en-IN');
+      const d = new Date(v.visited_at);
+      const visitDate = `"${d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}"`;
+      const visitTime = `"${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })}"`;
       const shop = `"${(v.sales_vendors?.shop_name || '').replace(/"/g, '""')}"`;
       const phone = v.sales_vendors?.phone || '';
       const zone = `"${(v.sales_vendors?.sales_zones?.name || '').replace(/"/g, '""')}"`;
@@ -349,7 +360,7 @@ export default function ShopHistoryLedger() {
       const bought = `"${(v.sales_visit_books || []).filter((b) => b.action_type === 'bought').map((b) => b.books?.name).join(' | ').replace(/"/g, '""')}"`;
       const comments = `"${(v.comments || '').replace(/"/g, '""')}"`;
 
-      return [date, shop, phone, zone, rep, repPhone, pitched, bought, comments].join(',');
+      return [visitDate, visitTime, shop, phone, zone, rep, repPhone, pitched, bought, comments].join(',');
     });
 
     const csvData = headers.concat(rows).join('\n');
@@ -1304,7 +1315,9 @@ export default function ShopHistoryLedger() {
                     </td>
                   </tr>
                 ) : (
-                  processedVisits.map((v) => {
+                  processedVisits
+                    .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                    .map((v) => {
                     const shownBooks = (v.sales_visit_books || []).filter((b) => b.action_type === 'shown');
                     const boughtBooks = (v.sales_visit_books || []).filter((b) => b.action_type === 'bought');
 
@@ -1405,6 +1418,13 @@ export default function ShopHistoryLedger() {
                 )}
               </tbody>
             </table>
+            <Pagination
+              totalItems={processedVisits.length}
+              currentPage={currentPage}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onItemsPerPageChange={setItemsPerPage}
+            />
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@ import { Plus, Search, Edit, Trash2, Filter, ChevronRight } from 'lucide-react';
 import api from '../utils/api';
 import CategoryModal from '../components/CategoryModal';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 
 const Categories = () => {
     const [categories, setCategories] = useState([]);
@@ -12,6 +13,12 @@ const Categories = () => {
     const [selectedGroups, setSelectedGroups] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [currentCategory, setCurrentCategory] = useState(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedGroups]);
 
     useEffect(() => {
         fetchData();
@@ -145,7 +152,9 @@ const Categories = () => {
                                 ) : filteredCategories.length === 0 ? (
                                     <tr><td colSpan="4" className="empty">No categories found matching your filters.</td></tr>
                                 ) : (
-                                    filteredCategories.map((category) => (
+                                    filteredCategories
+                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                        .map((category) => (
                                         <tr key={category.id}>
                                             <td>
                                                 <div className="cat-cell">
@@ -174,6 +183,13 @@ const Categories = () => {
                                 )}
                             </tbody>
                         </table>
+                        <Pagination
+                            totalItems={filteredCategories.length}
+                            currentPage={currentPage}
+                            itemsPerPage={itemsPerPage}
+                            onPageChange={setCurrentPage}
+                            onItemsPerPageChange={setItemsPerPage}
+                        />
                     </div>
                 </main>
             </div>

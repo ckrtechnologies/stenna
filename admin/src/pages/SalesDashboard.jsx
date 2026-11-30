@@ -20,6 +20,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../utils/api';
 import Loader from '../components/Loader';
 import CustomSelect from '../components/CustomSelect';
+import Pagination from '../components/Pagination';
 import '../styles/salesTracking.css';
 
 export default function SalesDashboard() {
@@ -33,7 +34,13 @@ export default function SalesDashboard() {
   const [loading, setLoading] = useState(true);
   const [sortField, setSortField] = useState('shop_name');
   const [sortOrder, setSortOrder] = useState('asc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedZone, datePreset, startDate, endDate]);
 
   useEffect(() => {
     fetchZones();
@@ -359,7 +366,9 @@ export default function SalesDashboard() {
                       </td>
                     </tr>
                   ) : (
-                    sortedUnvisitedShops.map((shop) => (
+                    sortedUnvisitedShops
+                      .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                      .map((shop) => (
                       <tr key={shop.id}>
                         <td>
                           <strong>{shop.shop_name}</strong>
@@ -393,6 +402,13 @@ export default function SalesDashboard() {
                   )}
                 </tbody>
               </table>
+              <Pagination
+                totalItems={sortedUnvisitedShops.length}
+                currentPage={currentPage}
+                itemsPerPage={itemsPerPage}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={setItemsPerPage}
+              />
             </div>
           </div>
         </>

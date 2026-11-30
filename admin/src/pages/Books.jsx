@@ -15,6 +15,7 @@ import {
 import api from '../utils/api';
 import BookModal from '../components/BookModal';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 import { useNavigate } from 'react-router-dom';
 
 const Books = () => {
@@ -25,7 +26,13 @@ const Books = () => {
     const [currentBook, setCurrentBook] = useState(null);
     const [showFilters, setShowFilters] = useState(false);
     const [filters, setFilters] = useState({ is_active: 'all' });
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filters]);
 
     useEffect(() => {
         fetchBooks();
@@ -201,7 +208,9 @@ const Books = () => {
                         ) : filteredBooks.length === 0 ? (
                             <tr><td colSpan="5" className="empty">No books found.</td></tr>
                         ) : (
-                            filteredBooks.map(book => (
+                            filteredBooks
+                                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                .map(book => (
                                 <tr key={book.id}>
                                     <td>
                                         <div className="img-preview-box">
@@ -243,6 +252,13 @@ const Books = () => {
                         )}
                     </tbody>
                 </table>
+                <Pagination
+                    totalItems={filteredBooks.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                />
             </div>
 
             <BookModal

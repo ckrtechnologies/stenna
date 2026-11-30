@@ -15,6 +15,7 @@ import {
 import api from '../utils/api';
 import DealerModal from '../components/DealerModal';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 import { useNavigate } from 'react-router-dom';
 
 const Dealers = () => {
@@ -25,7 +26,13 @@ const Dealers = () => {
     const [currentDealer, setCurrentDealer] = useState(null);
     const [showFilters, setShowFilters] = useState(false);
     const [filters, setFilters] = useState({ is_active: 'all' });
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filters]);
 
     useEffect(() => {
         fetchDealers();
@@ -220,7 +227,9 @@ const Dealers = () => {
                         ) : filteredDealers.length === 0 ? (
                             <tr><td colSpan="6" className="empty">No dealers found.</td></tr>
                         ) : (
-                            filteredDealers.map(dealer => (
+                            filteredDealers
+                                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                .map(dealer => (
                                 <tr key={dealer.id}>
                                     <td>
                                         <div className="name-cell">
@@ -261,6 +270,13 @@ const Dealers = () => {
                         )}
                     </tbody>
                 </table>
+                <Pagination
+                    totalItems={filteredDealers.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                />
             </div>
 
             <DealerModal

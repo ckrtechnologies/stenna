@@ -29,6 +29,7 @@ import {
 import api from '../utils/api';
 import Loader from '../components/Loader';
 import CustomSelect from '../components/CustomSelect';
+import Pagination from '../components/Pagination';
 import '../styles/salesTracking.css';
 
 export default function Vendors() {
@@ -47,6 +48,14 @@ export default function Vendors() {
   // Sorting state
   const [sortField, setSortField] = useState('shop_name');
   const [sortOrder, setSortOrder] = useState('asc');
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, zoneFilter, marketFilter, visitStatusFilter]);
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -563,11 +572,13 @@ export default function Vendors() {
                   </td>
                 </tr>
               ) : (
-                filteredAndSortedVendors.map((vendor, index) => (
+                filteredAndSortedVendors
+                  .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                  .map((vendor, index) => (
                   <tr key={vendor.id}>
                     <td style={{ textAlign: 'center' }}>
                       <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        #{index + 1}
+                        #{(currentPage - 1) * itemsPerPage + index + 1}
                       </span>
                     </td>
                     <td>
@@ -679,6 +690,13 @@ export default function Vendors() {
               )}
             </tbody>
           </table>
+          <Pagination
+            totalItems={filteredAndSortedVendors.length}
+            currentPage={currentPage}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+          />
         </div>
       )}
 

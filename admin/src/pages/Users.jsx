@@ -2,11 +2,18 @@ import { useState, useEffect } from 'react';
 import { Search, User as UserIcon, Shield } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 
 const Users = () => {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
 
     useEffect(() => {
         fetchUsers();
@@ -65,7 +72,9 @@ const Users = () => {
                         ) : filteredUsers.length === 0 ? (
                             <tr><td colSpan="4" className="empty">No users found.</td></tr>
                         ) : (
-                            filteredUsers.map((user) => (
+                            filteredUsers
+                                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                .map((user) => (
                                 <tr key={user.id}>
                                     <td>
                                         <div className="user-cell">
@@ -97,6 +106,13 @@ const Users = () => {
                         )}
                     </tbody>
                 </table>
+                <Pagination
+                    totalItems={filteredUsers.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                />
             </div>
 
             <style>{`

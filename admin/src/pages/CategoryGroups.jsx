@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Plus, Search, Edit, Trash2, Layers, Download } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 
 const CategoryGroups = () => {
     const [groups, setGroups] = useState([]);
@@ -10,6 +11,12 @@ const CategoryGroups = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [currentGroup, setCurrentGroup] = useState(null);
     const [formData, setFormData] = useState({ name: '', slug: '' });
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
 
     useEffect(() => {
         fetchGroups();
@@ -121,9 +128,11 @@ const CategoryGroups = () => {
                         ) : filteredGroups.length === 0 ? (
                             <tr><td colSpan="4" className="empty">No groups found.</td></tr>
                         ) : (
-                            filteredGroups.map((group, index) => (
+                            filteredGroups
+                                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                .map((group, index) => (
                                 <tr key={group.id}>
-                                    <td>{index + 1}</td>
+                                    <td>{(currentPage - 1) * itemsPerPage + index + 1}</td>
                                     <td><strong style={{ color: 'var(--text-main)' }}>{group.name}</strong></td>
                                     <td><code>{group.slug}</code></td>
                                     <td className="actions" style={{ display: 'flex', gap: '0.5rem' }}>
@@ -144,6 +153,13 @@ const CategoryGroups = () => {
                         )}
                     </tbody>
                 </table>
+                <Pagination
+                    totalItems={filteredGroups.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                />
             </div>
 
             {isModalOpen && (

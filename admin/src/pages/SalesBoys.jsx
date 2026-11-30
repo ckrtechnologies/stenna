@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 import '../styles/salesTracking.css';
 
 export default function SalesBoys() {
@@ -28,6 +29,14 @@ export default function SalesBoys() {
   // Sorting
   const [sortField, setSortField] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -255,13 +264,15 @@ export default function SalesBoys() {
                   </td>
                 </tr>
               ) : (
-                filteredAndSortedReps.map((rep, index) => {
+                filteredAndSortedReps
+                  .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                  .map((rep, index) => {
                   const assignedZones = (rep.sales_boy_zones || []).map((sbz) => sbz.sales_zones).filter(Boolean);
                   return (
                     <tr key={rep.id}>
                       <td style={{ textAlign: 'center' }}>
                         <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          #{index + 1}
+                          #{(currentPage - 1) * itemsPerPage + index + 1}
                         </span>
                       </td>
                       <td>
@@ -363,6 +374,13 @@ export default function SalesBoys() {
               )}
             </tbody>
           </table>
+          <Pagination
+            totalItems={filteredAndSortedReps.length}
+            currentPage={currentPage}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+          />
         </div>
       )}
 

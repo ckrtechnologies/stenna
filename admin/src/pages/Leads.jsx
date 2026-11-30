@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, Mail, Phone, Calendar, MessageCircle, Download, RotateCcw, Filter } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
+import Pagination from '../components/Pagination';
 
 const Leads = () => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -23,6 +24,12 @@ const Leads = () => {
     const [datePreset, setDatePreset] = useState(initialPreset);
     const [customStartDate, setCustomStartDate] = useState(initialStart);
     const [customEndDate, setCustomEndDate] = useState(initialEnd);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(50);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filters, datePreset, customStartDate, customEndDate]);
 
     // Helper to resolve preset into concrete YYYY-MM-DD boundaries
     const getPresetRange = (presetId) => {
@@ -447,13 +454,15 @@ const Leads = () => {
                                 </td>
                             </tr>
                         ) : (
-                            filteredLeads.map((lead, index) => {
+                            filteredLeads
+                                .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                .map((lead, index) => {
                                 const currentStatus = normalizeStatus(lead.status);
                                 return (
                                     <tr key={lead.id}>
                                         <td style={{ textAlign: 'center' }}>
                                             <span className="sno" style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.75rem' }}>
-                                                #{index + 1}
+                                                #{(currentPage - 1) * itemsPerPage + index + 1}
                                             </span>
                                         </td>
                                         <td>
@@ -603,6 +612,13 @@ const Leads = () => {
                         )}
                     </tbody>
                 </table>
+                <Pagination
+                    totalItems={filteredLeads.length}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                />
             </div>
 
             <style>{`

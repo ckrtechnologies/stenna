@@ -17,6 +17,7 @@ import {
 import api from '../utils/api';
 import Loader from '../components/Loader';
 import CustomSelect from '../components/CustomSelect';
+import Pagination from '../components/Pagination';
 import '../styles/salesTracking.css';
 
 export default function VisitRecords() {
@@ -32,6 +33,14 @@ export default function VisitRecords() {
   // Sorting
   const [sortField, setSortField] = useState('visited_at');
   const [sortOrder, setSortOrder] = useState('desc');
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedZone, availabilityFilter]);
 
   useEffect(() => {
     fetchInitialData();
@@ -240,7 +249,9 @@ export default function VisitRecords() {
                   </td>
                 </tr>
               ) : (
-                filteredAndSortedVisits.map((visit) => {
+                filteredAndSortedVisits
+                  .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                  .map((visit) => {
                   const shownBooks = (visit.sales_visit_books || []).filter((vb) => vb.action_type === 'shown');
                   const boughtBooks = (visit.sales_visit_books || []).filter((vb) => vb.action_type === 'bought');
                   return (
@@ -318,6 +329,13 @@ export default function VisitRecords() {
               )}
             </tbody>
           </table>
+          <Pagination
+            totalItems={filteredAndSortedVisits.length}
+            currentPage={currentPage}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+          />
         </div>
       )}
     </div>
