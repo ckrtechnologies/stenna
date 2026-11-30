@@ -10,7 +10,8 @@ import {
   ArrowDown,
   Search,
   CheckCircle2,
-  XCircle
+  XCircle,
+  Download
 } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
@@ -139,6 +140,33 @@ export default function Zones() {
     }
   };
 
+  const handleExportCSV = () => {
+    if (filteredAndSortedZones.length === 0) {
+      alert('No zones to export');
+      return;
+    }
+    const headers = ['S.No,Zone Name,Description,Status,Created At'];
+    const rows = filteredAndSortedZones.map((zone, idx) => {
+      const name = `"${(zone.name || '').replace(/"/g, '""')}"`;
+      const desc = `"${(zone.description || '').replace(/"/g, '""')}"`;
+      const status = zone.is_active ? 'Active' : 'Inactive';
+      const created = zone.created_at
+        ? `"${new Date(zone.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}"`
+        : '""';
+      return [idx + 1, name, desc, status, created].join(',');
+    });
+    const csvData = headers.concat(rows).join('\n');
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `zones_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="sales-tracking-page">
       <header className="page-header">
@@ -148,10 +176,16 @@ export default function Zones() {
             Define regional boundaries and territories for retail shop allocations and sales reps.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={handleOpenAdd}>
-          <Plus size={18} />
-          <span>Add New Zone</span>
-        </button>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <button className="btn btn-secondary" onClick={handleExportCSV} disabled={filteredAndSortedZones.length === 0}>
+            <Download size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button className="btn btn-primary" onClick={handleOpenAdd}>
+            <Plus size={18} />
+            <span>Add New Zone</span>
+          </button>
+        </div>
       </header>
 
       {/* Search */}

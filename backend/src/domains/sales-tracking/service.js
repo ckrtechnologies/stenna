@@ -167,13 +167,15 @@ export async function bulkImportVendors(rawVendorsList, defaultZoneId = null, de
   ]);
 
   const zoneNameToIdMap = new Map();
+  const zoneIdToNameMap = new Map();
   existingZones.forEach((z) => {
     zoneNameToIdMap.set(z.name.toLowerCase().trim(), z.id);
+    zoneIdToNameMap.set(z.id, z.name);
   });
 
-  const marketNameToIdMap = new Map();
+  const marketNameToRecordMap = new Map();
   existingMarkets.forEach((m) => {
-    marketNameToIdMap.set(m.name.toLowerCase().trim(), m.id);
+    marketNameToRecordMap.set(m.name.toLowerCase().trim(), m);
   });
 
   const validDTOs = [];
@@ -201,28 +203,41 @@ export async function bulkImportVendors(rawVendorsList, defaultZoneId = null, de
         raw.contactPerson || raw.contact_person || raw.owner || raw['Contact Person'] || raw['Owner Name'] || ''
       ).trim();
 
-      // Resolve Zone: either given as zoneId (uuid), or zoneName string, or fallback defaultZoneId
+      // Strictly resolve Zone (no silent fallback)
       let zoneId = raw.zoneId || raw.zone_id || null;
       const zoneName = String(
         raw.zoneName || raw.zone_name || raw.zone || raw['Zone'] || raw['Zone Name'] || ''
       ).trim();
 
-      if (zoneName && zoneNameToIdMap.has(zoneName.toLowerCase())) {
+      if (!zoneId) {
+        if (!zoneName) {
+          throw new Error('Missing Zone Name (must match an existing zone in Zone Master).');
+        }
+        if (!zoneNameToIdMap.has(zoneName.toLowerCase())) {
+          throw new Error(`Zone "${zoneName}" does not exist in Zone Master. Please create it first or match an existing zone.`);
+        }
         zoneId = zoneNameToIdMap.get(zoneName.toLowerCase());
-      } else if (!zoneId && defaultZoneId) {
-        zoneId = defaultZoneId;
       }
 
-      // Resolve Market: either given as marketId (uuid), or marketName string, or fallback defaultMarketId
+      // Strictly resolve Market (no silent fallback)
       let marketId = raw.marketId || raw.market_id || null;
       const marketName = String(
         raw.marketName || raw.market_name || raw.market || raw['Market'] || raw['Market Name'] || ''
       ).trim();
 
-      if (marketName && marketNameToIdMap.has(marketName.toLowerCase())) {
-        marketId = marketNameToIdMap.get(marketName.toLowerCase());
-      } else if (!marketId && defaultMarketId) {
-        marketId = defaultMarketId;
+      if (!marketId) {
+        if (!marketName) {
+          throw new Error('Missing Market Name (must match an existing market in Market Master).');
+        }
+        const matchedMarket = marketNameToRecordMap.get(marketName.toLowerCase());
+        if (!matchedMarket) {
+          throw new Error(`Market "${marketName}" does not exist in Market Master. Please create it first or match an existing market.`);
+        }
+        if (matchedMarket.zone_id && matchedMarket.zone_id !== zoneId) {
+          const actualZone = zoneIdToNameMap.get(matchedMarket.zone_id) || 'another zone';
+          throw new Error(`Market "${matchedMarket.name}" belongs to zone "${actualZone}", not "${zoneName || zoneIdToNameMap.get(zoneId)}".`);
+        }
+        marketId = matchedMarket.id;
       }
 
       const isActive = raw.isActive !== undefined ? raw.isActive : (raw.is_active !== undefined ? raw.is_active : true);
@@ -233,15 +248,15 @@ export async function bulkImportVendors(rawVendorsList, defaultZoneId = null, de
         phone,
         shop_address: shopAddress,
         contact_person: contactPerson,
-        zone_id: zoneId || null,
-        market_id: marketId || null,
+        zone_id: zoneId,
+        market_id: marketId,
         is_active: Boolean(isActive)
       });
 
       validDTOs.push(dto);
     } catch (rowErr) {
       failedRows.push({
-        rowNumber: idx + 1,
+        rowNumber: idx + 2,
         raw,
         error: rowErr.errors ? rowErr.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ') : rowErr.message
       });

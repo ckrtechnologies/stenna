@@ -13,7 +13,8 @@ import {
   XCircle,
   RotateCcw,
   Building2,
-  Store
+  Store,
+  Download
 } from 'lucide-react';
 import api from '../utils/api';
 import Loader from '../components/Loader';
@@ -182,6 +183,32 @@ export default function Markets() {
     }
   };
 
+  const handleExportCSV = () => {
+    if (filteredAndSortedMarkets.length === 0) {
+      alert('No markets to export');
+      return;
+    }
+    const headers = ['S.No,Market Name,Zone,City,Description,Status'];
+    const rows = filteredAndSortedMarkets.map((market, idx) => {
+      const name = `"${(market.name || '').replace(/"/g, '""')}"`;
+      const zone = `"${(market.sales_zones?.name || 'Unassigned Zone').replace(/"/g, '""')}"`;
+      const city = `"${(market.city || '').replace(/"/g, '""')}"`;
+      const desc = `"${(market.description || '').replace(/"/g, '""')}"`;
+      const status = market.is_active ? 'Active' : 'Inactive';
+      return [idx + 1, name, zone, city, desc, status].join(',');
+    });
+    const csvData = headers.concat(rows).join('\n');
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `markets_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="sales-tracking-page">
       <header className="page-header">
@@ -191,10 +218,16 @@ export default function Markets() {
             Configure commercial clusters and retail hubs inside each sales zone for targeted field visits.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={handleOpenAdd}>
-          <Plus size={18} />
-          <span>Add New Market</span>
-        </button>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <button className="btn btn-secondary" onClick={handleExportCSV} disabled={filteredAndSortedMarkets.length === 0}>
+            <Download size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button className="btn btn-primary" onClick={handleOpenAdd}>
+            <Plus size={18} />
+            <span>Add New Market</span>
+          </button>
+        </div>
       </header>
 
       {/* Filter and Search Bar */}

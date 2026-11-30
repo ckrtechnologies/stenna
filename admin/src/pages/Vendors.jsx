@@ -76,8 +76,6 @@ export default function Vendors() {
   const [bulkFile, setBulkFile] = useState(null);
   const [bulkParsedRows, setBulkParsedRows] = useState([]);
   const [bulkErrors, setBulkErrors] = useState([]);
-  const [bulkDefaultZoneId, setBulkDefaultZoneId] = useState('');
-  const [bulkDefaultMarketId, setBulkDefaultMarketId] = useState('');
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const fileInputRef = useRef(null);
@@ -289,6 +287,15 @@ export default function Vendors() {
         const parsed = [];
         const errs = [];
 
+        const zoneByName = new Map(
+          zones.map((z) => [String(z.name || '').toLowerCase().trim(), z])
+        );
+        const marketByName = new Map(
+          markets.map((m) => [String(m.name || '').toLowerCase().trim(), m])
+        );
+        const zoneNameById = new Map(zones.map((z) => [z.id, z.name]));
+        const validZoneNames = zones.map((z) => z.name).join(', ');
+
         rows.forEach((row, idx) => {
           const shopName = String(row['Shop Name'] || row.shop_name || row.shopName || row.name || row.Shop || '').trim();
           const rawPhone = String(row['Phone Number'] || row['Phone'] || row.phone || row.phoneNumber || row.mobile || '').replace(/\D/g, '').trim();
@@ -298,17 +305,34 @@ export default function Vendors() {
           const zoneName = String(row['Zone Name'] || row['Zone'] || row.zone_name || row.zoneName || row.zone || '').trim();
           const marketName = String(row['Market Name'] || row['Market'] || row.market_name || row.marketName || row.market || '').trim();
 
-          const missingFields = [];
-          if (!shopName) missingFields.push('Shop Name');
-          if (!phone || phone.length < 10) missingFields.push('10-digit Phone');
-          if (!shopAddress) missingFields.push('Shop Address');
-          if (!contactPerson) missingFields.push('Contact Person');
+          const rowIssues = [];
+          if (!shopName) rowIssues.push('Missing Shop Name');
+          if (!phone || phone.length < 10) rowIssues.push('Phone must be at least 10 digits');
+          if (!shopAddress) rowIssues.push('Missing Shop Address');
+          if (!contactPerson) rowIssues.push('Missing Contact Person');
 
-          if (missingFields.length > 0) {
+          const matchedZone = zoneName ? zoneByName.get(zoneName.toLowerCase()) : null;
+          if (!zoneName) {
+            rowIssues.push('Missing Zone Name (must match an existing zone in Zone Master)');
+          } else if (!matchedZone) {
+            rowIssues.push(`Zone "${zoneName}" not found in Zone Master (valid zones: ${validZoneNames || 'none'})`);
+          }
+
+          const matchedMarket = marketName ? marketByName.get(marketName.toLowerCase()) : null;
+          if (!marketName) {
+            rowIssues.push('Missing Market Name (must match an existing market in Market Master)');
+          } else if (!matchedMarket) {
+            rowIssues.push(`Market "${marketName}" not found in Market Master (create it under Market Master first or check spelling)`);
+          } else if (matchedZone && matchedMarket.zone_id && matchedMarket.zone_id !== matchedZone.id) {
+            const actualZoneName = zoneNameById.get(matchedMarket.zone_id) || 'another zone';
+            rowIssues.push(`Market "${matchedMarket.name}" belongs to zone "${actualZoneName}", not "${matchedZone.name}"`);
+          }
+
+          if (rowIssues.length > 0) {
             errs.push({
               row: idx + 2,
               shopName: shopName || '(Unknown)',
-              reason: `Missing: ${missingFields.join(', ')}`
+              reason: rowIssues.join('; ')
             });
           } else {
             parsed.push({
@@ -316,8 +340,8 @@ export default function Vendors() {
               phone,
               shopAddress,
               contactPerson,
-              zoneName,
-              marketName
+              zoneName: matchedZone.name,
+              marketName: matchedMarket.name
             });
           }
         });
@@ -336,9 +360,7 @@ export default function Vendors() {
     setBulkImporting(true);
     try {
       const res = await api.post('/sales-tracking/admin/vendors/bulk', {
-        vendors: bulkParsedRows,
-        defaultZoneId: bulkDefaultZoneId || null,
-        defaultMarketId: bulkDefaultMarketId || null
+        vendors: bulkParsedRows
       });
 
       setBulkResult(res.data?.data);
@@ -876,6 +898,15 @@ export default function Vendors() {
                       </span>
                     )}
                   </p>
+                  {bulkResult.failedRows?.length > 0 && (
+                    <div style={{ textAlign: 'left', maxHeight: '150px', overflowY: 'auto', marginBottom: '1rem', padding: '0.65rem', borderRadius: '6px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', fontSize: '0.75rem', color: '#ef4444' }}>
+                      {bulkResult.failedRows.map((fr, i) => (
+                        <div key={i} style={{ marginBottom: '0.25rem' }}>
+                          <strong>Row {fr.rowNumber}:</strong> {fr.error}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <button
                     className="btn btn-primary"
                     onClick={() => {
@@ -890,45 +921,6 @@ export default function Vendors() {
               ) : (
                 /* Upload & Preview View */
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.82rem', fontWeight: 600 }}>
-                        Default Zone (Tier 1)
-                      </label>
-                      <CustomSelect
-                        value={bulkDefaultZoneId}
-                        onChange={(val) => {
-                          setBulkDefaultZoneId(val);
-                          setBulkDefaultMarketId('');
-                        }}
-                        placeholder="-- No Default Zone --"
-                        options={[
-                          { value: '', label: '-- No Default Zone --' },
-                          ...zones.map((z) => ({ value: z.id, label: z.name }))
-                        ]}
-                        searchable={zones.length > 5}
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.82rem', fontWeight: 600 }}>
-                        Default Market (Tier 2)
-                      </label>
-                      <CustomSelect
-                        value={bulkDefaultMarketId}
-                        onChange={(val) => setBulkDefaultMarketId(val)}
-                        placeholder="-- No Default Market --"
-                        options={[
-                          { value: '', label: '-- No Default Market --' },
-                          ...markets
-                            .filter((m) => !bulkDefaultZoneId || m.zone_id === bulkDefaultZoneId)
-                            .map((m) => ({ value: m.id, label: m.name }))
-                        ]}
-                        searchable={markets.length > 5}
-                      />
-                    </div>
-                  </div>
-
                   {/* Drop area */}
                   <div
                     onClick={() => fileInputRef.current?.click()}
@@ -954,7 +946,7 @@ export default function Vendors() {
                       {bulkFile ? bulkFile.name : 'Click to select or drop CSV file'}
                     </p>
                     <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Accepted format: <code>.csv</code> with headers (Shop Name, Phone, Address, Contact Person, Zone)
+                      Accepted format: <code>.csv</code> with headers (Shop Name, Phone Number, Shop Address, Contact Person, Zone Name, Market Name)
                     </p>
                   </div>
 
@@ -1035,11 +1027,12 @@ export default function Vendors() {
 
                       {/* Error rows warning */}
                       {bulkErrors.length > 0 && (
-                        <div style={{ marginTop: '0.5rem', maxHeight: '70px', overflowY: 'auto', fontSize: '0.72rem', color: '#ef4444' }}>
-                          {bulkErrors.slice(0, 3).map((err, i) => (
-                            <div key={i}>Row {err.row} ({err.shopName}): {err.reason}</div>
+                        <div style={{ marginTop: '0.65rem', maxHeight: '160px', overflowY: 'auto', padding: '0.6rem', borderRadius: '6px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', fontSize: '0.75rem', color: '#ef4444', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                          {bulkErrors.map((err, i) => (
+                            <div key={i}>
+                              <strong>Row {err.row} ({err.shopName}):</strong> {err.reason}
+                            </div>
                           ))}
-                          {bulkErrors.length > 3 && <div>... and {bulkErrors.length - 3} more skipped rows</div>}
                         </div>
                       )}
                     </div>
